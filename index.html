@@ -198,7 +198,7 @@ label{font-size:12.5px;font-weight:600;color:var(--text2);display:block;margin-b
 .shell{display:flex;min-height:100vh;background:var(--bg);}
 .sidebar{width:264px;background:var(--card);color:var(--text);flex-shrink:0;display:flex;flex-direction:column;justify-content:space-between;position:sticky;top:0;height:100vh;border-right:1px solid var(--border);transition:background-color .2s var(--ease),border-color .2s var(--ease);}
 .sidebar-brand{padding:18px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px;}
-.sidebar-brand-icon{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:19px;flex-shrink:0;background:linear-gradient(135deg,var(--blue) 0%,var(--blue-bright) 100%);color:#fff;box-shadow:0 6px 14px -4px rgba(21,94,239,.35);}
+.sidebar-brand-icon{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:19px;flex-shrink:0;background:linear-gradient(135deg,var(--blue) 0%,var(--blue-bright) 100%);color:#fff;box-shadow:0 6px 14px -4px rgba(21,94,239,.35);overflow:hidden;}
 .sidebar-brand b{font-size:12px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;display:block;color:var(--text);line-height:1.2;}
 .sidebar-brand-tag{display:flex;align-items:center;gap:6px;margin-top:5px;}
 .sidebar-brand-tag .dot{width:6px;height:6px;border-radius:50%;background:var(--blue);flex-shrink:0;}
@@ -962,11 +962,11 @@ html[data-theme="dark"] .gl-login-wrap{
 
 .gl-brand-top{ display:flex; align-items:center; gap:14px; margin-bottom:36px; animation:glSlideDownFade .6s var(--gl-ease) .1s both; }
 .gl-brand-icon{
-  width:40px; height:40px; border-radius:12px; background:linear-gradient(135deg, var(--gl-blue) 0%, var(--gl-blue-bright) 100%);
+  width:60px; height:60px; border-radius:16px; background:linear-gradient(135deg, var(--gl-blue) 0%, var(--gl-blue-bright) 100%);
   color:#fff; display:flex; align-items:center; justify-content:center;
-  font-size:19px; box-shadow:0 8px 20px -4px rgba(37,99,235,.35); position:relative; overflow:hidden;
+  font-size:28px; box-shadow:0 8px 20px -4px rgba(37,99,235,.35); position:relative; overflow:hidden;
 }
-.gl-brand-titles .gl-title-main{ font-family:'Outfit', sans-serif; font-size:13px; font-weight:800; letter-spacing:1.4px; color:var(--gl-text); text-transform:uppercase; line-height:1.2; }
+.gl-brand-titles .gl-title-main{ font-family:'Outfit', sans-serif; font-size:21px; font-weight:800; letter-spacing:.8px; color:var(--gl-text); text-transform:uppercase; line-height:1.2; }
 .gl-brand-titles .gl-title-sub{ font-size:11px; font-weight:700; letter-spacing:1.8px; color:var(--gl-text-muted); text-transform:uppercase; margin-top:2px; }
 
 .gl-hero-pill-badge{
@@ -1263,7 +1263,7 @@ html[data-theme="dark"] .glr-medmind-card{ background:linear-gradient(180deg, rg
   width:40px; height:40px; border-radius:12px;
   background:linear-gradient(135deg, var(--gld-primary) 0%, #3b82f6 100%);
   display:flex; align-items:center; justify-content:center; font-size:20px; color:#fff;
-  box-shadow:0 8px 16px -4px rgba(21,94,239,.4); flex-shrink:0;
+  box-shadow:0 8px 16px -4px rgba(21,94,239,.4); flex-shrink:0; overflow:hidden;
 }
 .gld-brand-name h1{ font-family:'Outfit', sans-serif; font-size:17px; font-weight:800; letter-spacing:.5px; color:var(--gld-text); }
 .gld-brand-name span{ font-size:11px; letter-spacing:1.4px; font-weight:800; color:var(--gld-accent); text-transform:uppercase; }
@@ -2087,7 +2087,13 @@ async function boot(){
   // from Settings. Falls back to the original hardcoded number if the
   // app_settings table/RPC doesn't exist yet (e.g. this SQL hasn't been
   // run yet), so nothing breaks on an older database.
-  S.appSettings = { support_phone: '+91 98182 79059', support_label: 'Need help? Contact support —', rank_predictor_live: true, signup_live: true, captcha_enabled: true };
+  // platform_name / platform_logo_url default to null here on purpose —
+  // null means "no custom branding configured", and brandName()/
+  // brandLogoHTML() below fall back to the original FMGs Never Give Up
+  // name/icon whenever they're null. This is the existing config-with-
+  // fallback pattern this file already uses (see support_phone above),
+  // just applied to the new white-label fields.
+  S.appSettings = { support_phone: '+91 98182 79059', support_label: 'Need help? Contact support —', rank_predictor_live: true, signup_live: true, captcha_enabled: true, platform_name: null, platform_logo_url: null };
   try{
     const { data: appCfg, error: appCfgErr } = await sb.rpc('app_get_settings');
     // app_get_settings() is declared "returns table(...)", which PostgREST
@@ -2103,10 +2109,35 @@ async function boot(){
       if(typeof row.signup_live === 'boolean') S.appSettings.signup_live = row.signup_live;
       if(typeof row.captcha_enabled === 'boolean') S.appSettings.captcha_enabled = row.captcha_enabled;
       S.appSettings.sheet_webhook_url = row.sheet_webhook_url || null;
+      // Older databases that haven't run the branding migration yet simply
+      // won't have these two fields on the row — they'll be undefined, and
+      // the `|| null` keeps S.appSettings on the safe "use default
+      // branding" fallback instead of throwing or showing "undefined".
+      S.appSettings.platform_name = row.platform_name || null;
+      S.appSettings.platform_logo_url = row.platform_logo_url || null;
     }
   }catch(e){ /* app_settings not set up yet — keep the fallback above */ }
+  if(S.appSettings.platform_name) document.title = S.appSettings.platform_name;
 
   S.booted = true;
+}
+
+// ---------- Platform Branding (white-label) helpers ----------
+// Centralizing this in two small functions means every place in the app
+// that shows the platform name/logo reads from the same source and falls
+// back to the original FMGs Never Give Up branding the same way — instead
+// of each screen having its own copy of the fallback logic.
+const DEFAULT_BRAND_NAME = 'FMGs Never Give Up';
+function brandName(){
+  return (S.appSettings && S.appSettings.platform_name) || DEFAULT_BRAND_NAME;
+}
+// Returns ready-to-insert HTML for the brand mark: the admin's uploaded
+// logo <img> when one is configured, otherwise the original 🎓 emoji —
+// so every call site just drops this in without its own if/else.
+function brandLogoHTML(extraStyle){
+  const url = S.appSettings && S.appSettings.platform_logo_url;
+  if(url) return `<img src="${esc(url)}" alt="${esc(brandName())}" style="object-fit:contain;${extraStyle||''}">`;
+  return `<span style="${extraStyle||''}">🎓</span>`;
 }
 
 // ---------- audit ----------
@@ -2217,7 +2248,7 @@ async function handleSessionKickedOut(){
 // =========================================================================
 function render(){
   const app = $('#app');
-  if(!S.booted){ app.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;height:100vh;font-family:Inter;color:#667085">Loading FMGs Never Give Up…</div>`; return; }
+  if(!S.booted){ app.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;height:100vh;font-family:Inter;color:#667085">Loading ${esc(brandName())}…</div>`; return; }
   if(S.view==='login'){
     // Sign In and Create Account are now merged into a single renderLogin()
     // page (two view-panes toggled in-place via showView()), matching the
@@ -2319,10 +2350,9 @@ function renderLogin(app){
       <section class="gl-hero-showcase">
         <div class="gl-hero-showcase-inner">
           <div class="gl-brand-top">
-            <div class="gl-brand-icon">🎓</div>
+            <div class="gl-brand-icon">${brandLogoHTML('width:100%;height:100%;border-radius:inherit;')}</div>
             <div class="gl-brand-titles">
-              <div class="gl-title-main">FMGs NEVER GIVE UP</div>
-              <div class="gl-title-sub">NATIONAL TEST SERIES</div>
+              <div class="gl-title-main">${esc(brandName().toUpperCase())}</div>
             </div>
           </div>
           <div class="gl-hero-pill-badge"><span class="gl-sparkle-icon">✨</span><span>India's focused medical exam platform</span></div>
@@ -2461,7 +2491,7 @@ function renderLogin(app){
         </div>
       </section>
     </main>
-    <footer class="gl-page-footer">&copy; ${new Date().getFullYear()} FMGs Never Give Up. Secure Examination Portal. All rights reserved.</footer>
+    <footer class="gl-page-footer">&copy; ${new Date().getFullYear()} ${esc(brandName())}. Secure Examination Portal. All rights reserved.</footer>
 
     <!-- ============ CELEBRATION MODAL (shown after real signup) ============ -->
     <div class="gl-party-modal" id="glPartyModal">
@@ -2868,9 +2898,9 @@ function renderAdminShell(app){
     <div class="sidebar ${S.sidebarOpen?'open':''}" id="sidebar">
       <div>
         <div class="sidebar-brand">
-          <div class="sidebar-brand-icon">🎓</div>
+          <div class="sidebar-brand-icon">${brandLogoHTML('width:100%;height:100%;border-radius:inherit;')}</div>
           <div>
-            <b>FMGs Never Give Up</b>
+            <b>${esc(brandName())}</b>
             <div class="sidebar-brand-tag"><span class="dot"></span><span>Admin Control Center</span></div>
           </div>
         </div>
@@ -5490,6 +5520,29 @@ async function adminSettings(root){
       <p style="font-size:13px;color:var(--text2);">There is only one Admin account on this platform (managed via Supabase Authentication). It cannot be changed from this panel.</p>
     </div>
     <div class="card pad" style="max-width:640px;margin-bottom:16px;">
+      <h4 style="font-size:15px;margin-bottom:6px;">🎨 Platform Branding</h4>
+      <p style="font-size:13px;color:var(--text2);margin-bottom:12px;">Rename this portal and swap its logo for a different company/platform — every student-facing screen (login, dashboard, header, footer) and the admin sidebar update automatically. Leave both blank to keep the original FMGs Never Give Up branding.</p>
+      <div style="display:flex;gap:14px;align-items:center;margin-bottom:14px;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);">
+        <div id="brandPreviewLogo" style="width:48px;height:48px;border-radius:12px;overflow:hidden;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:22px;background:linear-gradient(135deg,var(--blue) 0%,var(--blue-bright) 100%);color:#fff;">${brandLogoHTML('width:100%;height:100%;object-fit:contain;')}</div>
+        <div>
+          <div style="font-size:11px;font-weight:700;letter-spacing:.4px;color:var(--text2);text-transform:uppercase;">Currently showing</div>
+          <div id="brandPreviewName" style="font-size:15px;font-weight:700;">${esc(brandName())}</div>
+          <div style="font-size:12px;color:var(--text2);">Status: ${S.appSettings?.platform_name||S.appSettings?.platform_logo_url? '<span style="color:var(--success);font-weight:600;">Custom branding active</span>' : '<span>Default branding (FMGs Never Give Up)</span>'}</div>
+        </div>
+      </div>
+      <div class="field"><label>Platform / Company Name</label><input id="stg_platform_name" value="${esc(S.appSettings?.platform_name||'')}" placeholder="e.g. FMGs Never Give Up, ABC Medical Academy"></div>
+      <div class="field">
+        <label>Company Logo</label>
+        <input type="file" id="stg_logo_file" accept="image/png,image/jpeg,image/webp,image/svg+xml">
+        <div id="stg_logo_upload_status" style="font-size:12px;color:var(--text2);margin-top:6px;"></div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:6px;">
+        <button class="btn btn-primary btn-sm" id="saveBrandingBtn">Save Changes</button>
+        <button class="btn btn-outline btn-sm" id="resetBrandingBtn">Reset to Default Branding</button>
+      </div>
+      <div id="brandingSettingsMsg" style="font-size:12px;color:var(--text2);margin-top:8px;"></div>
+    </div>
+    <div class="card pad" style="max-width:640px;margin-bottom:16px;">
       <h4 style="font-size:15px;margin-bottom:6px;">Support / helpline number</h4>
       <p style="font-size:13px;color:var(--text2);margin-bottom:12px;">Shown on the login screen to every student and admin. Change it here — no code edit needed.</p>
       <div class="field"><label>Label text</label><input id="stg_support_label" value="${esc(S.appSettings?.support_label||'')}" placeholder="Need help? Contact support —"></div>
@@ -5535,6 +5588,79 @@ async function adminSettings(root){
       <p style="font-size:13px;color:var(--text2);">Duration, marking scheme, anti-cheating and other exam rules are configured per-test in the Test wizard (Tests → Create Test). Result visibility and national ranking can be toggled any time — even after a test has gone live — from Tests → 🏆 Result &amp; Ranking.</p>
     </div>
   `;
+  // ---- Platform Branding (white-label) ----
+  // Staged logo URL from the file picker — kept separate from
+  // S.appSettings.platform_logo_url until "Save Changes" is clicked, same
+  // pattern already used for question images (upload immediately on file
+  // select, but only commit it to the record when the form is saved).
+  let brandingLogoDraftUrl = S.appSettings?.platform_logo_url || null;
+  const refreshBrandPreview = ()=>{
+    const nameEl = $('#brandPreviewName'); const logoEl = $('#brandPreviewLogo');
+    const draftName = $('#stg_platform_name')?.value.trim();
+    const effectiveName = draftName || DEFAULT_BRAND_NAME;
+    if(nameEl) nameEl.textContent = effectiveName;
+    if(logoEl) logoEl.innerHTML = brandingLogoDraftUrl? `<img src="${esc(brandingLogoDraftUrl)}" alt="" style="width:100%;height:100%;object-fit:contain;">` : '🎓';
+  };
+  const logoFileInput = $('#stg_logo_file');
+  if(logoFileInput) logoFileInput.onchange = async(e)=>{
+    const file = e.target.files[0]; if(!file) return;
+    if(!/^image\/(png|jpe?g|webp|svg\+xml)$/i.test(file.type)){ toast('Please choose a PNG, JPG, WEBP or SVG file','err'); e.target.value=''; return; }
+    if(file.size > 2*1024*1024){ toast('Logo is too large (max 2MB) — please compress it first','err'); e.target.value=''; return; }
+    const statusEl = $('#stg_logo_upload_status');
+    if(statusEl) statusEl.textContent = 'Uploading…';
+    const path = `logo_${Date.now()}_${file.name.replace(/[^a-zA-Z0-9.]/g,'_')}`;
+    const { error } = await sb.storage.from('platform-branding').upload(path, file);
+    if(error){
+      if(statusEl) statusEl.innerHTML = `<span style="color:var(--error)">Upload failed: ${esc(error.message)} — make sure the branding SQL migration (storage bucket) has been run.</span>`;
+      toast('Logo upload failed: '+error.message,'err'); e.target.value=''; return;
+    }
+    const { data } = sb.storage.from('platform-branding').getPublicUrl(path);
+    brandingLogoDraftUrl = data.publicUrl;
+    if(statusEl) statusEl.innerHTML = `<span style="color:var(--success)">Uploaded ✓ — click Save Changes to make it active</span>`;
+    refreshBrandPreview();
+  };
+  const platformNameInput = $('#stg_platform_name');
+  if(platformNameInput) platformNameInput.oninput = refreshBrandPreview;
+  const saveBrandingBtn = $('#saveBrandingBtn');
+  if(saveBrandingBtn) saveBrandingBtn.onclick = async()=>{
+    const name = $('#stg_platform_name').value.trim();
+    const msg = $('#brandingSettingsMsg');
+    const { error } = await sb.rpc('admin_update_app_settings', {
+      p_support_phone: S.appSettings?.support_phone||null,
+      // Empty string explicitly clears the field back to the default
+      // branding server-side (same technique already used for the
+      // webhook URL field) — a blank input here means "use the fallback".
+      p_platform_name: name || '',
+      p_platform_logo_url: brandingLogoDraftUrl || '',
+    });
+    if(error){
+      if(msg) msg.innerHTML = `<span style="color:var(--error)">Could not save: ${esc(error.message)} — make sure the branding SQL migration has been run.</span>`;
+      toast('Could not save: '+error.message,'err'); return;
+    }
+    S.appSettings.platform_name = name || null;
+    S.appSettings.platform_logo_url = brandingLogoDraftUrl || null;
+    if(S.appSettings.platform_name) document.title = S.appSettings.platform_name;
+    await logAudit('Update Platform Branding', name || '(reset to default)');
+    if(msg) msg.innerHTML = `<span style="color:var(--success)">Saved ✓ — the new branding is now live across the portal</span>`;
+    toast('Platform branding updated','ok');
+    adminSettings(root);
+  };
+  const resetBrandingBtn = $('#resetBrandingBtn');
+  if(resetBrandingBtn) resetBrandingBtn.onclick = async()=>{
+    const msg = $('#brandingSettingsMsg');
+    const { error } = await sb.rpc('admin_update_app_settings', {
+      p_support_phone: S.appSettings?.support_phone||null,
+      p_platform_name: '',
+      p_platform_logo_url: '',
+    });
+    if(error){ if(msg) msg.innerHTML = `<span style="color:var(--error)">Could not reset: ${esc(error.message)}</span>`; toast('Could not reset: '+error.message,'err'); return; }
+    S.appSettings.platform_name = null;
+    S.appSettings.platform_logo_url = null;
+    document.title = DEFAULT_BRAND_NAME;
+    await logAudit('Reset Platform Branding', 'default');
+    toast('Branding reset to FMGs Never Give Up','ok');
+    adminSettings(root);
+  };
   (async()=>{
     const wrap = $('#currentAnnouncementWrap'); if(!wrap) return;
     try{
@@ -6425,8 +6551,8 @@ function renderStudentShell(app){
     <canvas class="gld-bg-canvas" id="gldBgCanvas"></canvas>
     <header class="gld-header">
       <div class="gld-brand">
-        <div class="gld-brand-logo">🎓</div>
-        <div class="gld-brand-name"><h1>FMGs NEVER GIVE UP</h1><span>National Test Series</span></div>
+        <div class="gld-brand-logo">${brandLogoHTML('width:100%;height:100%;border-radius:inherit;')}</div>
+        <div class="gld-brand-name"><h1>${esc(brandName().toUpperCase())}</h1></div>
       </div>
       <div style="display:flex;align-items:center;gap:10px;">
         <button class="gld-icon-btn" data-theme-toggle onclick="toggleTheme()" title="Toggle dark mode">🌙</button>
